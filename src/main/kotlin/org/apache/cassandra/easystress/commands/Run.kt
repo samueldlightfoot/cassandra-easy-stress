@@ -50,6 +50,7 @@ import org.apache.cassandra.easystress.Workload
 import org.apache.cassandra.easystress.WorkloadRunner
 import org.apache.cassandra.easystress.collector.Collector
 import org.apache.cassandra.easystress.collector.CompositeCollector
+import org.apache.cassandra.easystress.collector.CsvLatencyCollector
 import org.apache.cassandra.easystress.collector.HdrCollector
 import org.apache.cassandra.easystress.collector.ParquetCollector
 import org.apache.cassandra.easystress.converters.ConsistencyLevelConverter
@@ -340,6 +341,9 @@ class Run(
     @Parameter(names = ["--hdr"], description = "Print HDR Histograms using this prefix")
     var hdrHistogramPrefix = ""
 
+    @Parameter(names = ["--csv-latency"], description = "Write 100ms-windowed read latency CSV to this file")
+    var csvLatencyFile = ""
+
     var useOptimizer = true
 
     val session by lazy {
@@ -553,6 +557,9 @@ class Run(
         }
         if (parquetFile != "") {
             collectors.add(ParquetCollector(File(parquetFile)))
+        }
+        if (csvLatencyFile != "") {
+            collectors.add(CsvLatencyCollector(File(csvLatencyFile)))
         }
         if (collectors.size == 1) {
             return collectors[0]
