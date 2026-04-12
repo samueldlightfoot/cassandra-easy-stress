@@ -1,19 +1,17 @@
 package org.apache.cassandra.easystress.collector
 
-import com.datastax.oss.driver.api.core.cql.AsyncResultSet
-import org.apache.cassandra.easystress.Context
 import org.apache.cassandra.easystress.Either
-import org.apache.cassandra.easystress.StressContext
 import org.apache.cassandra.easystress.workloads.Operation
 import java.io.BufferedWriter
 import java.io.File
 import java.io.FileWriter
+import kotlin.math.ceil
 
 /**
  * Collects read latencies into 100ms time windows and writes aggregated CSV output.
  *
- * Each row contains the window start epoch, sample count, p50, p99, and max latency
- * in microseconds. Uses coordinated-omission-corrected request-time latency
+ * Each row contains the window start epoch, sample count, p50, p99, p999, and max
+ * latency in microseconds. Uses coordinated-omission-corrected request-time latency
  * (endNanos - createdAtNanos), matching HDR histogram semantics.
  */
 class CsvLatencyCollector(
@@ -21,13 +19,15 @@ class CsvLatencyCollector(
 ) : AsyncCollector(file) {
     override fun createWriter(fileOrDirectory: File): Writer = CsvWindowWriter(fileOrDirectory)
 
-    class CsvWindowWriter(file: File) : Writer {
+    class CsvWindowWriter(
+        file: File,
+    ) : Writer {
         private val writer = BufferedWriter(FileWriter(file))
         private var windowStartMs = 0L
         private var latencies = ArrayList<Long>(2000)
 
         init {
-            writer.write("epoch_s,count,p50_us,p99_us,max_us")
+            writer.write("epoch_s,count,p50_us,p99_us,p999_us,max_us")
             writer.newLine()
         }
 
@@ -60,20 +60,24 @@ class CsvLatencyCollector(
 
             latencies.sort()
             val n = latencies.size
-            val p50 = latencies[percentileIndex(n, 50)]
-            val p99 = latencies[percentileIndex(n, 99)]
+            val p50 = latencies[percentileIndex(n, 50.0)]
+            val p99 = latencies[percentileIndex(n, 99.0)]
+            val p999 = latencies[percentileIndex(n, 99.9)]
             val max = latencies[n - 1]
 
             val epochS = String.format("%.3f", windowStartMs / 1000.0)
-            writer.write("$epochS,$n,$p50,$p99,$max")
+            writer.write("$epochS,$n,$p50,$p99,$p999,$max")
             writer.newLine()
 
             latencies.clear()
         }
 
-        private fun percentileIndex(n: Int, pct: Int): Int {
-            val idx = (n.toLong() * pct / 100).toInt()
-            return if (idx >= n) n - 1 else idx
+        private fun percentileIndex(
+            n: Int,
+            pct: Double,
+        ): Int {
+            val idx = ceil(n * pct / 100.0).toInt() - 1
+            return idx.coerceIn(0, n - 1)
         }
 
         override fun close() {
