@@ -51,6 +51,7 @@ import org.apache.cassandra.easystress.WorkloadRunner
 import org.apache.cassandra.easystress.collector.Collector
 import org.apache.cassandra.easystress.collector.CompositeCollector
 import org.apache.cassandra.easystress.collector.HdrCollector
+import org.apache.cassandra.easystress.collector.HdrIntervalCollector
 import org.apache.cassandra.easystress.collector.ParquetCollector
 import org.apache.cassandra.easystress.converters.ConsistencyLevelConverter
 import org.apache.cassandra.easystress.converters.HumanReadableConverter
@@ -340,6 +341,12 @@ class Run(
     @Parameter(names = ["--hdr"], description = "Print HDR Histograms using this prefix")
     var hdrHistogramPrefix = ""
 
+    @Parameter(
+        names = ["--hdr-log"],
+        description = "Write a lossless per-second HdrHistogram interval log (epoch timestamps) to this file.",
+    )
+    var hdrLogFile = ""
+
     var useOptimizer = true
 
     @Parameter(
@@ -559,6 +566,9 @@ class Run(
         }
         if (parquetFile != "") {
             collectors.add(ParquetCollector(File(parquetFile)))
+        }
+        if (hdrLogFile != "") {
+            collectors.add(HdrIntervalCollector(File(hdrLogFile)))
         }
         if (collectors.size == 1) {
             return collectors[0]
