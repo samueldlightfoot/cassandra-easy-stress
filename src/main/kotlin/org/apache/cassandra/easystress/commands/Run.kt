@@ -342,6 +342,12 @@ class Run(
 
     var useOptimizer = true
 
+    @Parameter(
+        names = ["--no-ramp"],
+        description = "Run at --rate from the start instead of stepping up from 10% and then tuning the rate to latency.",
+    )
+    var noRamp = false
+
     val session by lazy {
         // Build a programmatic config
         var configLoaderBuilder =
@@ -469,7 +475,7 @@ class Run(
 
         // set up the rate limiter optimizer and put it on a schedule
         val optimizer =
-            if (useOptimizer) {
+            if (useOptimizer && !noRamp) {
                 val opt = RateLimiterOptimizer(rateLimiter, metrics, maxReadLatency, maxWriteLatency)
                 opt.reset()
 
