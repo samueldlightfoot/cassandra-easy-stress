@@ -404,7 +404,7 @@ class Run(
         }
 
         // Build the CqlSession
-        val builder = if (loopSteer > 0) LoopSteering(loopSteer, loopOffset).sessionBuilder() else CqlSession.builder()
+        val builder = if (loopSteer > 0) LoopSteering(loopSteer, loopOffset, maxConnections).sessionBuilder() else CqlSession.builder()
         val sessionBuilder =
             builder
                 .addContactPoint(java.net.InetSocketAddress(host, cqlPort))
