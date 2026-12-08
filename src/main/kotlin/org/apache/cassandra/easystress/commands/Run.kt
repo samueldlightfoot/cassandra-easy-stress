@@ -41,6 +41,7 @@ import me.tongfei.progressbar.ProgressBar
 import me.tongfei.progressbar.ProgressBarStyle
 import org.apache.cassandra.easystress.Context
 import org.apache.cassandra.easystress.FileReporter
+import org.apache.cassandra.easystress.LoopSteering
 import org.apache.cassandra.easystress.Metrics
 import org.apache.cassandra.easystress.PopulateOption
 import org.apache.cassandra.easystress.RateLimiterOptimizer
@@ -338,6 +339,20 @@ class Run(
     @Parameter(names = ["--max-connections"], description = "Sets the number of max connections per host")
     var maxConnections: Int = 8
 
+    @Parameter(
+        names = ["--loop-steer"],
+        description =
+            "Server event loops per node. Bind each connection's source port so a server placing connections on loop " +
+                "(source port mod N) puts them where --loop-offset says. 0 leaves ports to the system.",
+    )
+    var loopSteer: Int = 0
+
+    @Parameter(
+        names = ["--loop-offset"],
+        description = "With --loop-steer, the loop this process's first connection to each node lands on; the rest follow.",
+    )
+    var loopOffset: Int = 0
+
     @Parameter(names = ["--hdr"], description = "Print HDR Histograms using this prefix")
     var hdrHistogramPrefix = ""
 
@@ -389,9 +404,9 @@ class Run(
         }
 
         // Build the CqlSession
+        val builder = if (loopSteer > 0) LoopSteering(loopSteer, loopOffset).sessionBuilder() else CqlSession.builder()
         val sessionBuilder =
-            CqlSession
-                .builder()
+            builder
                 .addContactPoint(java.net.InetSocketAddress(host, cqlPort))
                 .withAuthCredentials(username, password)
                 .withConfigLoader(configLoaderBuilder.build())
